@@ -54,15 +54,22 @@ const tokenDecimalsEl = document.getElementById("tokenDecimals");
 const abiEl = document.getElementById("abi");
 const functionNameEl = document.getElementById("functionName");
 const paramsRoot = document.getElementById("paramsRoot");
+const claimAbiEl = document.getElementById("claimAbi");
+const claimFunctionNameEl = document.getElementById("claimFunctionName");
+const claimParamsRoot = document.getElementById("claimParamsRoot");
 const tokenBalance = document.getElementById("tokenBalance");
 const walletSelectEl = document.getElementById("walletSelect");
 const connectBtn = document.getElementById("connectBtn");
 const sendBtn = document.getElementById("sendBtn");
+const claimBtn = document.getElementById("claimBtn");
 const statusEl = document.getElementById("status");
 
 let presets = [];
 let activePresetId = "custom";
 let paramsLocked = false;
+let claimParamsLocked = false;
+let claimShareWithdrawParams = false;
+let claimParamDefs = [];
 let provider;
 let signer;
 let account;
@@ -216,10 +223,10 @@ async function ensureChain(eth) {
   }
 }
 
-function renderParams(defs) {
-  paramsRoot.innerHTML = "";
+function renderParams(defs, root = paramsRoot) {
+  root.innerHTML = "";
   if (!defs.length) {
-    paramsRoot.innerHTML = '<p class="muted">Enter a function ABI line to generate parameters.</p>';
+    root.innerHTML = '<p class="muted">Enter a function ABI line to generate parameters.</p>';
     return;
   }
 
@@ -228,9 +235,9 @@ function renderParams(defs) {
     row.className = "row";
     const label = document.createElement("label");
     label.textContent = def.label || def.name;
-    label.htmlFor = `param-${def.name}`;
+    label.htmlFor = `param-${root.id}-${def.name}`;
     const input = document.createElement("input");
-    input.id = `param-${def.name}`;
+    input.id = `param-${root.id}-${def.name}`;
     input.dataset.paramName = def.name;
     input.dataset.paramType = def.type;
     input.dataset.paramInput = def.input || "text";
@@ -239,7 +246,7 @@ function renderParams(defs) {
     input.placeholder = def.type;
     if (def.default != null && def.default !== "") input.value = def.default;
     row.append(label, input);
-    paramsRoot.appendChild(row);
+    root.appendChild(row);
   }
 }
 
@@ -309,6 +316,7 @@ function applyPreset(preset) {
   presetLinks.innerHTML = links.join(" · ");
 
   renderParams(preset.params);
+  applyClaimPreset(preset.claim);
 }
 
 function applyCustomDefaults() {
@@ -319,6 +327,7 @@ function applyCustomDefaults() {
   if (!abiEl.value.trim()) abiEl.value = DEFAULT_ABI;
   if (!functionNameEl.value.trim()) functionNameEl.value = "unstake";
   syncParamsFromAbi();
+  clearClaimSection();
 }
 
 function parseParamValue(inputEl) {
@@ -336,15 +345,151 @@ function parseParamValue(inputEl) {
   return raw;
 }
 
-function collectArgs() {
-  const inputs = [...paramsRoot.querySelectorAll("input[data-param-name]")];
-  return inputs.map((el) => parseParamValue(el));
+function syncClaimParamsFromAbi({ preserveValues = false } = {}) {
+  if (claimParamsLocked) return;
+  const fragment = claimAbiEl.value.trim();
+  if (!fragment) {
+    claimParamDefs = [];
+    claimParamsRoot.innerHTML = "";
+    updateActionButtons();
+    return;
+  }
+
+  const previous = preserveValues
+    ? Object.fromEntries(
+        [...claimParamsRoot.querySelectorAll("input[data-param-name]")].map((el) => [
+          el.dataset.paramName,
+          el.value,
+        ])
+      )
+    : {};
+
+  const fn = parseFunctionName(fragment);
+  if (fn) claimFunctionNameEl.value = fn;
+
+  claimParamDefs = parseAbiParams(fragment);
+  claimShareWithdrawParams = false;
+  renderParams(claimParamDefs, claimParamsRoot);
+
+  for (const input of claimParamsRoot.querySelectorAll("input[data-param-name]")) {
+    const saved = previous[input.dataset.paramName];
+    if (saved != null && saved !== "") input.value = saved;
+  }
+  updateActionButtons();
 }
 
-function buildInterface() {
-  const fragment = abiEl.value.trim();
+function clearClaimSection() {
+  claimParamsLocked = false;
+  claimShareWithdrawParams = false;
+  claimParamDefs = [];
+  claimAbiEl.value = "";
+  claimFunctionNameEl.value = "";
+  claimParamsRoot.innerHTML = "";
+  updateActionButtons();
+}
+
+function applyClaimPreset(claim) {
+  if (!claim) {
+    clearClaimSection();
+    return;
+  }
+  claimParamsLocked = true;
+  claimShareWithdrawParams = Boolean(claim.shareWithdrawParams);
+  claimParamDefs = claim.params || [];
+  claimAbiEl.value = claim.abi;
+  claimFunctionNameEl.value = claim.function;
+  if (claimShareWithdrawParams) {
+    claimParamsRoot.innerHTML =
+      '<p class="muted">Parameter values are taken from the withdraw form when names match.</p>';
+  } else {
+    renderParams(claim.params, claimParamsRoot);
+  }
+  updateActionButtons();
+}
+
+function updateActionButtons() {
+  const connected = Boolean(signer);
+  sendBtn.disabled = !connected;
+  claimBtn.disabled = !connected || !claimAbiEl.value.trim();
+}
+
+function paramInputByName(root, name) {
+  return root.querySelector(`input[data-param-name="${name}"]`);
+}
+
+function collectArgsFrom(root, { shareRoot = null } = {}) {
+  const inputs = [...root.querySelectorAll("input[data-param-name]")];
+  return inputs.map((el) => {
+    if (shareRoot) {
+      const shared = paramInputByName(shareRoot, el.dataset.paramName);
+      if (shared?.value.trim()) {
+        return parseParamValue({ ...el, value: shared.value });
+      }
+    }
+    return parseParamValue(el);
+  });
+}
+
+function collectWithdrawArgs() {
+  return collectArgsFrom(paramsRoot);
+}
+
+function collectClaimArgs() {
+  if (claimParamDefs.length) {
+    return claimParamDefs.map((def) => {
+      const primaryRoot = claimShareWithdrawParams ? paramsRoot : claimParamsRoot;
+      const input =
+        paramInputByName(primaryRoot, def.name) || paramInputByName(claimParamsRoot, def.name);
+      if (!input) throw new Error(`Missing value for ${def.name}`);
+      return parseParamValue(input);
+    });
+  }
+  return collectArgsFrom(claimParamsRoot, {
+    shareRoot: claimShareWithdrawParams ? paramsRoot : null,
+  });
+}
+
+function buildInterface(fragment) {
   if (!fragment) throw new Error("ABI function line is required.");
   return new Interface([fragment]);
+}
+
+async function sendContractCall({ fragment, functionName, args, label }) {
+  if (!signer) throw new Error("Connect wallet first.");
+  const contract = contractEl.value.trim();
+  if (!/^0x[a-fA-F0-9]{40}$/.test(contract)) {
+    throw new Error("Invalid staking contract address.");
+  }
+
+  const iface = buildInterface(fragment);
+  const fn = functionName.trim();
+  const data = iface.encodeFunctionData(fn, args);
+
+  setStatus(`Simulating ${label} (${fn}) on ${contract}…`);
+
+  try {
+    const gas = await signer.estimateGas({ to: contract, data });
+    setStatus(
+      `Simulation OK for ${label} (gas ~${gas.toString()}).\n\n` +
+        `Confirm the transaction in your wallet (must show native gas fee).`
+    );
+  } catch (simErr) {
+    throw new Error(
+      `Simulation failed — ${label} would revert:\n${formatErr(simErr)}\n\n` +
+        `Check chain, contract, function name, and parameters (copy from your stake tx).`
+    );
+  }
+
+  const tx = await signer.sendTransaction({ to: contract, data });
+  const base = explorerBase();
+  setStatus(`${label} sent: ${tx.hash}\nWaiting for confirmation…`);
+  const receipt = await tx.wait();
+  await refreshTokenBalance();
+  setStatus(
+    `${label} confirmed in block ${receipt.blockNumber}.\n` +
+      `${base}/tx/${tx.hash}\n\n` +
+      `Staking contract: ${base}/address/${contract}`
+  );
 }
 
 async function refreshTokenBalance() {
@@ -396,7 +541,11 @@ presetSelect.addEventListener("change", () => {
 });
 
 abiEl.addEventListener("input", () => syncParamsFromAbi({ preserveValues: true }));
-tokenDecimalsEl.addEventListener("change", () => syncParamsFromAbi({ preserveValues: true }));
+claimAbiEl.addEventListener("input", () => syncClaimParamsFromAbi({ preserveValues: true }));
+tokenDecimalsEl.addEventListener("change", () => {
+  syncParamsFromAbi({ preserveValues: true });
+  syncClaimParamsFromAbi({ preserveValues: true });
+});
 
 connectBtn.addEventListener("click", async () => {
   try {
@@ -406,7 +555,7 @@ connectBtn.addEventListener("click", async () => {
     await ensureChain(eth);
     provider = new BrowserProvider(eth);
     signer = await provider.getSigner();
-    sendBtn.disabled = false;
+    updateActionButtons();
     await refreshTokenBalance();
     setStatus(
       `Connected: ${account}\nWallet: ${selected.label}\nChain: ${chainIdEl.selectedOptions[0].text}\n\n` +
@@ -420,42 +569,25 @@ connectBtn.addEventListener("click", async () => {
 
 sendBtn.addEventListener("click", async () => {
   try {
-    if (!signer) throw new Error("Connect wallet first.");
-    const contract = contractEl.value.trim();
-    if (!/^0x[a-fA-F0-9]{40}$/.test(contract)) {
-      throw new Error("Invalid staking contract address.");
-    }
+    await sendContractCall({
+      fragment: abiEl.value.trim(),
+      functionName: functionNameEl.value,
+      args: collectWithdrawArgs(),
+      label: "Withdraw",
+    });
+  } catch (err) {
+    setStatus(`Failed:\n${formatErr(err)}`);
+  }
+});
 
-    const iface = buildInterface();
-    const fn = functionNameEl.value.trim();
-    const args = collectArgs();
-    const data = iface.encodeFunctionData(fn, args);
-
-    setStatus(`Simulating ${fn} on ${contract}…`);
-
-    try {
-      const gas = await signer.estimateGas({ to: contract, data });
-      setStatus(
-        `Simulation OK (gas ~${gas.toString()}).\n\n` +
-          `Confirm the transaction in your wallet (must show native gas fee).`
-      );
-    } catch (simErr) {
-      throw new Error(
-        `Simulation failed — tx would revert:\n${formatErr(simErr)}\n\n` +
-          `Check chain, contract, function name, and parameters (copy from your stake tx).`
-      );
-    }
-
-    const tx = await signer.sendTransaction({ to: contract, data });
-    const base = explorerBase();
-    setStatus(`Sent: ${tx.hash}\nWaiting for confirmation…`);
-    const receipt = await tx.wait();
-    await refreshTokenBalance();
-    setStatus(
-      `Confirmed in block ${receipt.blockNumber}.\n` +
-        `${base}/tx/${tx.hash}\n\n` +
-        `Staking contract: ${base}/address/${contract}`
-    );
+claimBtn.addEventListener("click", async () => {
+  try {
+    await sendContractCall({
+      fragment: claimAbiEl.value.trim(),
+      functionName: claimFunctionNameEl.value,
+      args: collectClaimArgs(),
+      label: "Claim rewards",
+    });
   } catch (err) {
     setStatus(`Failed:\n${formatErr(err)}`);
   }

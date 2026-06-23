@@ -92,6 +92,20 @@
     </section>
 
     <section class="card">
+      <h2 class="section-title">Claim rewards (optional)</h2>
+      <p class="muted">Separate function if rewards must be claimed before or after withdrawing. Leave blank if not needed.</p>
+      <div class="row">
+        <label for="claimAbi">Function ABI (one line)</label>
+        <input id="claimAbi" type="text" placeholder="function claim(uint256 caveId)" spellcheck="false" />
+      </div>
+      <div class="row">
+        <label for="claimFunctionName">Function name</label>
+        <input id="claimFunctionName" type="text" placeholder="claim" />
+      </div>
+      <div id="claimParamsRoot"></div>
+    </section>
+
+    <section class="card">
       <h2 class="section-title">Wallet</h2>
       <div class="row">
         <label for="walletSelect">EVM wallet</label>
@@ -100,7 +114,8 @@
         </select>
       </div>
       <button class="btn secondary" id="connectBtn" type="button">Connect wallet</button>
-      <button class="btn primary" id="sendBtn" type="button" disabled>Simulate &amp; send transaction</button>
+      <button class="btn primary" id="sendBtn" type="button" disabled>Simulate &amp; send withdraw</button>
+      <button class="btn secondary" id="claimBtn" type="button" disabled>Simulate &amp; claim rewards</button>
       <div class="status" id="status">Enter contract + token details, connect wallet, then send.</div>
     </section>
 
