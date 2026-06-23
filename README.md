@@ -4,7 +4,7 @@ Withdraw staked tokens when the project's staking website is dead, unverified on
 
 No backend. No keys stored. Client-side only.
 
-**Live demo:** https://stake-rescue.vercel.app
+**Live demo:** https://unstake.jamesgower.dev
 
 ## The problem
 
@@ -85,28 +85,28 @@ https://stake-rescue.vercel.app/?preset=multibit-mubi-ethereum
 
 Edit `presets.json`. Each preset needs:
 
-| Field | Purpose |
-|-------|---------|
-| `id` | URL slug for `?preset=` deep links |
-| `name`, `chainName` | Dropdown label |
-| `contract` | Staking contract address |
-| `chainId` | EVM chain id |
-| `explorer` | Block explorer base URL (optional) |
-| `abi` | Withdraw function signature (array with one string) |
-| `function` | Withdraw function name to call |
-| `params` | Withdraw form fields (`uint256`, `token` with decimals, etc.) |
-| `token` | Optional ERC-20 address, symbol, decimals |
-| `exampleStakeTx` | Help users find their amounts |
-| `notes` | Short help text shown in the UI |
-| `claim` | Optional claim-rewards config (see below) |
+| Field               | Purpose                                                       |
+| ------------------- | ------------------------------------------------------------- |
+| `id`                | URL slug for `?preset=` deep links                            |
+| `name`, `chainName` | Dropdown label                                                |
+| `contract`          | Staking contract address                                      |
+| `chainId`           | EVM chain id                                                  |
+| `explorer`          | Block explorer base URL (optional)                            |
+| `abi`               | Withdraw function signature (array with one string)           |
+| `function`          | Withdraw function name to call                                |
+| `params`            | Withdraw form fields (`uint256`, `token` with decimals, etc.) |
+| `token`             | Optional ERC-20 address, symbol, decimals                     |
+| `exampleStakeTx`    | Help users find their amounts                                 |
+| `notes`             | Short help text shown in the UI                               |
+| `claim`             | Optional claim-rewards config (see below)                     |
 
 Optional `claim` object:
 
-| Field | Purpose |
-|-------|---------|
-| `abi` | Claim function signature, e.g. `function claim(uint256 caveId)` |
-| `function` | Claim function name |
-| `params` | Claim form fields |
+| Field                 | Purpose                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------- |
+| `abi`                 | Claim function signature, e.g. `function claim(uint256 caveId)`                        |
+| `function`            | Claim function name                                                                    |
+| `params`              | Claim form fields                                                                      |
 | `shareWithdrawParams` | If `true`, matching param names (e.g. `caveId`, `pid`) are read from the withdraw form |
 
 Example (MultiBit MUBI — claim then unstake):
