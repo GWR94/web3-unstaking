@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Withdraw staked tokens when the project's staking website is dead. Call the contract directly from your browser wallet." />
+  <title>Stake Rescue — withdraw when the staking site is gone</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div class="wrap header-inner">
+      <div>
+        <h1>Stake Rescue</h1>
+        <p class="tagline">Call staking contracts directly when the frontend is dead.</p>
+      </div>
+      <a class="gh-link" href="https://github.com/" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card warn">
+      <strong>Not financial advice.</strong> You sign transactions in your own wallet.
+      Verify contract addresses on a block explorer. Disable Keplr/Phantom if they hijack
+      MetaMask on Ethereum.
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <label for="presetSelect">Quick fill (optional preset)</label>
+        <select id="presetSelect">
+          <option value="custom">Custom — enter your own</option>
+        </select>
+      </div>
+      <p id="presetNotes" class="muted">Enter staking contract, token, and function details below.</p>
+      <p id="presetLinks" class="muted links"></p>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Staking contract</h2>
+      <div class="row">
+        <label for="chainId">Chain</label>
+        <select id="chainId">
+          <option value="1">Ethereum (1)</option>
+          <option value="56">BNB Chain (56)</option>
+          <option value="137">Polygon (137)</option>
+          <option value="42161">Arbitrum (42161)</option>
+          <option value="10">Optimism (10)</option>
+          <option value="8453">Base (8453)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="contract">Staking contract address</label>
+        <input id="contract" type="text" placeholder="0x… staking / farm / vault contract" spellcheck="false" />
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Token (optional — shows wallet balance)</h2>
+      <div class="row">
+        <label for="tokenAddress">Token contract address</label>
+        <input id="tokenAddress" type="text" placeholder="0x… ERC-20 you staked" spellcheck="false" />
+      </div>
+      <div class="row two-col">
+        <div>
+          <label for="tokenSymbol">Symbol (display only)</label>
+          <input id="tokenSymbol" type="text" placeholder="e.g. MUBI" />
+        </div>
+        <div>
+          <label for="tokenDecimals">Decimals</label>
+          <input id="tokenDecimals" type="number" value="18" min="0" max="36" />
+        </div>
+      </div>
+      <div class="row">
+        <label id="tokenLabel">Wallet token balance</label>
+        <div id="tokenBalance" class="mono muted">Connect wallet to check</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Withdraw function</h2>
+      <div class="row">
+        <label for="abi">Function ABI (one line)</label>
+        <input id="abi" type="text" placeholder='function unstake(uint256 caveId, uint256 amount)' spellcheck="false" />
+      </div>
+      <div class="row">
+        <label for="functionName">Function name</label>
+        <input id="functionName" type="text" placeholder="unstake" value="unstake" />
+      </div>
+      <p class="muted">Parameters are generated from the ABI. Edit values — use human amounts for fields marked as tokens.</p>
+      <div id="paramsRoot"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Wallet</h2>
+      <div class="row">
+        <label for="walletSelect">EVM wallet</label>
+        <select id="walletSelect">
+          <option value="">Detecting…</option>
+        </select>
+      </div>
+      <button class="btn secondary" id="connectBtn" type="button">Connect wallet</button>
+      <button class="btn primary" id="sendBtn" type="button" disabled>Simulate &amp; send transaction</button>
+      <div class="status" id="status">Enter contract + token details, connect wallet, then send.</div>
+    </section>
+
+    <section class="card muted">
+      <h2 class="section-title">How to find your parameters</h2>
+      <ol>
+        <li>Open your wallet on a block explorer.</li>
+        <li>Find the <strong>stake</strong> transaction (token sent <em>to</em> the staking contract).</li>
+        <li>Decode the input data — copy <code>caveId</code>, <code>pid</code>, or amount from that tx.</li>
+        <li>Use the same values here for <code>unstake</code> / <code>withdraw</code> / <code>emergencyWithdraw</code>.</li>
+      </ol>
+      <p>Pull requests welcome to add more presets in <code>presets.json</code>.</p>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    Client-side only. No keys leave your browser.
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

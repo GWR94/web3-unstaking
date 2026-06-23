@@ -1,0 +1,36 @@
+[
+  {
+    "id": "multibit-mubi-ethereum",
+    "name": "MultiBit MUBI Staking",
+    "chainId": 1,
+    "chainName": "Ethereum",
+    "explorer": "https://etherscan.io",
+    "contract": "0x2EDfFbc62C3dfFD2a8FbAE3cd83A986B5bbB5495",
+    "abi": ["function unstake(uint256 caveId, uint256 amount)"],
+    "function": "unstake",
+    "params": [
+      {
+        "name": "caveId",
+        "type": "uint256",
+        "label": "caveId (pool id)",
+        "default": "1",
+        "input": "number"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "label": "Amount to withdraw",
+        "default": "",
+        "input": "token",
+        "decimals": 18
+      }
+    ],
+    "token": {
+      "address": "0x38e382f74dfb84608f3c1f10187f6bef5951de93",
+      "symbol": "MUBI",
+      "decimals": 18
+    },
+    "notes": "MultiBit staking UI is often down. Contract still works. Find your stake tx on Etherscan to get caveId and amount. Skip claim — unstake returns principal.",
+    "exampleStakeTx": "0x6b0e22be349c2461ee14c05453ff95d51137dc67fe376352b0a764d64f241a02"
+  }
+]
